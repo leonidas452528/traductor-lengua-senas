@@ -1,0 +1,66 @@
+# environment.yml — entorno de Anaconda para "Traductor de Lenguaje de Senas"
+#
+# Estas versiones NO son las mismas que trae la guia original (que solo pone
+# cotas minimas, ej. "mediapipe>=0.10.14", "tensorflow>=2.16,<3.0"). Se
+# fijaron a versiones EXACTAS porque se probaron una por una en este
+# proyecto y se detectaron tres incompatibilidades reales (ver el informe,
+# seccion "Validacion del entorno"):
+#
+#   1) mediapipe >= 1.0.0 (la version mas reciente en PyPI a la fecha)
+#      ELIMINO por completo mp.solutions.hands. Sin ese modulo, el codigo
+#      cae a la API nueva (mediapipe.tasks), que necesita descargar
+#      hand_landmarker.task desde storage.googleapis.com la primera vez.
+#      Si esa descarga falla (red restringida, proxy corporativo, etc.) la
+#      aplicacion no arranca. mediapipe==0.10.14 SI trae mp.solutions.hands
+#      con el modelo empaquetado en el propio paquete pip: funciona 100%
+#      sin conexion a internet. Confirmado por prueba directa en este
+#      proyecto (ver evidencia_validacion/).
+#   2) mediapipe==0.10.14 y tensorflow>=2.16 (version mas reciente, 2.21.x)
+#      piden versiones de protobuf y de numpy incompatibles entre si
+#      (numpy 2.x rompe a tensorflow, y protobuf 7.x rompe a mediapipe).
+#   3) tensorflow-cpu==2.16.1 (el primer release de la serie 2.16) tiene un
+#      BUG real al exportar a TensorFlow Lite un modelo con
+#      BatchNormalization (exactamente el que usa la CNN de la Parte A del
+#      notebook, seccion 6): el proceso de Python se ABORTA con
+#      "LLVM ERROR: Failed to infer result type(s)" al ejecutar la celda 25
+#      (tf.lite.TFLiteConverter). Esto tumba el kernel de Jupyter sin
+#      lanzar una excepcion capturable. Se confirmo reproduciendolo y se
+#      confirmo que tensorflow-cpu==2.17.1 SI exporta ese mismo modelo sin
+#      problema, manteniendo la compatibilidad con mediapipe==0.10.14 y
+#      numpy<2.0. Por eso este archivo fija tensorflow-cpu==2.17.1 en vez
+#      de la version 2.16.x mencionada en la guia.
+#
+# Si prefieres no fijar versiones exactas, como minimo respeta:
+#   numpy<2.0 , mediapipe==0.10.14 , protobuf>=4.25.3,<5 , tensorflow>=2.17
+#
+name: senas
+channels: [conda-forge, defaults]
+dependencies:
+  - python=3.11
+  - pip>=24.0
+  - "numpy>=1.26,<2.0"
+  - pandas>=2.1
+  - matplotlib>=3.8
+  - seaborn>=0.13
+  - scikit-learn>=1.4
+  - tqdm
+  - jupyterlab
+  - notebook
+  - ipywidgets
+  - pip:
+      - tensorflow-cpu==2.17.1        # usa "tensorflow" en vez de "tensorflow-cpu" si tienes GPU NVIDIA + WSL2/Linux
+      - opencv-python>=4.9
+      - mediapipe==0.10.14            # fijo a proposito: ver nota arriba
+      - "protobuf>=4.25.3,<5"         # fijo a proposito: ver nota arriba
+      - pyttsx3>=2.90
+      - kagglehub>=0.3
+      - kaggle>=1.6
+
+# streamlit (interfaz web opcional, seccion 9.2 de la guia) se deja FUERA de
+# este entorno a proposito: streamlit>=1.63 exige protobuf>=5.26, lo cual
+# choca directamente con el pin de protobuf<5 que necesitan mediapipe y
+# tensorflow. Si quieres probar la interfaz de Streamlit, crea un segundo
+# entorno solo para eso:
+#   conda create -n senas-web python=3.11 -y
+#   conda activate senas-web
+#   pip install streamlit streamlit-webrtc
